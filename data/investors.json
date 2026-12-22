@@ -1,0 +1,67 @@
+{
+  "INV1001": {
+    "name": "Asha Raman",
+    "city": "Chennai",
+    "kyc_status": "verified",
+    "kyc_note": "",
+    "risk_profile": "moderate",
+    "holdings": [
+      {"fund": "Nifty 50 Index Fund - Direct Growth", "category": "equity", "units": 812.4, "nav": 248.15},
+      {"fund": "Short Duration Debt Fund - Direct Growth", "category": "debt", "units": 1520.0, "nav": 31.62}
+    ],
+    "sips": [
+      {"sip_id": "SIP-55101", "fund": "Nifty 50 Index Fund - Direct Growth", "amount": 5000, "day": 5, "status": "active", "missed_last_6m": 0, "last_debit": "2026-12-05", "last_debit_status": "success"}
+    ]
+  },
+  "INV1002": {
+    "name": "Rahul Menon",
+    "city": "Bengaluru",
+    "kyc_status": "pending_rekyc",
+    "kyc_note": "Address proof older than 10 years; re-KYC requested on 2026-11-20.",
+    "risk_profile": "aggressive",
+    "holdings": [
+      {"fund": "Flexi Cap Fund - Direct Growth", "category": "equity", "units": 2210.7, "nav": 74.9},
+      {"fund": "ELSS Tax Saver Fund - Direct Growth", "category": "elss", "units": 640.0, "nav": 112.3}
+    ],
+    "sips": [
+      {"sip_id": "SIP-55201", "fund": "Flexi Cap Fund - Direct Growth", "amount": 10000, "day": 10, "status": "active", "missed_last_6m": 2, "last_debit": "2026-12-10", "last_debit_status": "failed_insufficient_funds"},
+      {"sip_id": "SIP-55202", "fund": "ELSS Tax Saver Fund - Direct Growth", "amount": 2000, "day": 10, "status": "active", "missed_last_6m": 0, "last_debit": "2026-12-10", "last_debit_status": "success"}
+    ]
+  },
+  "INV1003": {
+    "name": "Fatima Sheikh",
+    "city": "Hyderabad",
+    "kyc_status": "on_hold",
+    "kyc_note": "PAN-Aadhaar not linked; KYC on hold at the KRA.",
+    "risk_profile": "conservative",
+    "holdings": [
+      {"fund": "Liquid Fund - Direct Growth", "category": "debt", "units": 95.2, "nav": 3120.4}
+    ],
+    "sips": [
+      {"sip_id": "SIP-55301", "fund": "Liquid Fund - Direct Growth", "amount": 3000, "day": 1, "status": "paused", "missed_last_6m": 0, "last_debit": "2026-09-01", "last_debit_status": "success", "pause_until": "2027-02-28"}
+    ]
+  },
+  "INV1004": {
+    "name": "Vikram Iyer",
+    "city": "Mumbai",
+    "kyc_status": "verified",
+    "kyc_note": "",
+    "risk_profile": "moderate",
+    "holdings": [],
+    "sips": []
+  },
+  "INV1005": {
+    "name": "Meera Pillai",
+    "city": "Kochi",
+    "kyc_status": "verified",
+    "kyc_note": "",
+    "risk_profile": "aggressive",
+    "holdings": [
+      {"fund": "Small Cap Fund - Direct Growth", "category": "equity", "units": 1300.0, "nav": 168.4},
+      {"fund": "Mid Cap Fund - Direct Growth", "category": "equity", "units": 410.5, "nav": 92.75}
+    ],
+    "sips": [
+      {"sip_id": "SIP-55501", "fund": "Small Cap Fund - Direct Growth", "amount": 7500, "day": 15, "status": "cancelled", "missed_last_6m": 3, "last_debit": "2026-08-15", "last_debit_status": "failed_mandate_expired"}
+    ]
+  }
+}
