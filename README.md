@@ -1,5 +1,7 @@
 # MCP + LangGraph Agent with a Golden-Dataset Eval Harness
 
+[![CI](https://github.com/jithu2023/mcp-langgraph-agent-evals/actions/workflows/ci.yml/badge.svg)](https://github.com/jithu2023/mcp-langgraph-agent-evals/actions/workflows/ci.yml)
+
 An investor-support agent for a mutual-fund platform. It answers questions like *"Why did my SIP fail?"* or *"Is my KYC ok?"* by calling tools over the **Model Context Protocol (MCP)**, orchestrated as a **LangGraph** workflow, and every change is gated in CI by a **golden-dataset evaluation suite**.
 
 The point of the project is the engineering around the agent: typed tools, an MCP server any client can use, a graph with clear steps, safety rules the model cannot override, and evals that fail the build when quality drops.
