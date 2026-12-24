@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mf-agent"
-version = "0.1.0"
+version = "0.2.0"
 description = "LangGraph agent with MCP tools and a golden-dataset evaluation harness for mutual-fund investor support"
 requires-python = ">=3.11"
 dependencies = [
@@ -16,6 +16,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "anyio>=4", "ruff>=0.6"]
+dense = ["fastembed>=0.4"]
 
 [tool.setuptools]
 packages = ["mf_agent"]

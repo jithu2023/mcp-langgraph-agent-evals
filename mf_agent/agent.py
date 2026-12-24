@@ -40,6 +40,7 @@ class AgentState(TypedDict, total=False):
     results: dict[str, Any]
     errors: list[str]
     executed: list[str]
+    trace: list[dict[str, Any]]
     answer: str
     citations: list[str]
 
@@ -140,18 +141,25 @@ def validate_plan(raw: list[Any], investor_id: str | None) -> list[ToolCall]:
 
 # ---------------------------------------------------------------- answer composition
 
+def findings(tool: str, result: Any) -> list[str]:
+    """Problems one account tool reported, as search terms (a failed debit reason, a KYC status)."""
+    out: list[str] = []
+    if tool == "get_sip_status":
+        for s in result.get("sips", []):
+            if s["last_debit_status"] != "success":
+                out.append(s["last_debit_status"].removeprefix("failed_").replace("_", " "))
+            if s["status"] != "active":
+                out.append(s["status"])
+    elif tool == "get_kyc_status":
+        kyc = result.get("kyc_status")
+        if kyc and kyc != "verified":
+            out.append(kyc.replace("_", " "))
+    return list(dict.fromkeys(out))
+
+
 def retrieval_hints(results: dict[str, Any]) -> str:
-    """Turn account findings into search terms, e.g. a failed debit reason or a KYC status."""
-    hints: list[str] = []
-    for s in results.get("get_sip_status", {}).get("sips", []):
-        if s["last_debit_status"] != "success":
-            hints.append(s["last_debit_status"].removeprefix("failed_").replace("_", " "))
-        if s["status"] != "active":
-            hints.append(s["status"])
-    kyc = results.get("get_kyc_status", {}).get("kyc_status")
-    if kyc and kyc != "verified":
-        hints.append(kyc.replace("_", " "))
-    return " ".join(hints)
+    """Turn every account finding into search terms for the help-article search."""
+    return " ".join(h for tool, res in results.items() if tool != "search_faq" for h in findings(tool, res))
 
 
 def _rupees(x: float) -> str:
@@ -232,10 +240,13 @@ def build_graph(planner: Planner | None = None) -> Any:
         personal = [c for c in ordered if c["name"] != "search_faq"]
         searches = [c for c in ordered if c["name"] == "search_faq"]
         executed: list[str] = []
+        trace: list[dict[str, Any]] = []
         for call in personal:
             res = await session.call_tool(call["name"], call["args"])
             executed.append(call["name"])
             _collect(call["name"], res, results, errors)
+            found = findings(call["name"], results[call["name"]]) if call["name"] in results else []
+            trace.append({"tool": call["name"], "args": call["args"], "ok": not res.isError, "findings": found})
         # If the account data shows a problem (failed debit, KYC on hold), fetch the help article
         # that explains it even when the planner did not ask for one.
         if not searches and retrieval_hints(results):
@@ -247,7 +258,8 @@ def build_graph(planner: Planner | None = None) -> Any:
             res = await session.call_tool(call["name"], args)
             executed.append(call["name"])
             _collect(call["name"], res, results, errors)
-        return {"results": results, "errors": errors, "executed": executed}
+            trace.append({"tool": call["name"], "args": args, "ok": not res.isError, "findings": []})
+        return {"results": results, "errors": errors, "executed": executed, "trace": trace}
 
     def respond_node(state: AgentState) -> AgentState:
         answer, citations = compose_answer(state.get("results", {}), state.get("errors", []))

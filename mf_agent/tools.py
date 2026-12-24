@@ -7,14 +7,11 @@ unit-tested directly. The MCP server in ``mcp_server.py`` is a thin wrapper arou
 from __future__ import annotations
 
 import json
-import re
-from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+from mf_agent.retrieval import get_retriever, tokens
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
@@ -66,66 +63,17 @@ def get_kyc_status(investor_id: str) -> dict[str, Any]:
     }
 
 
-_SUFFIXES = ("ing", "ed", "es", "s")
-_STOP = {
-    "a", "an", "the", "is", "are", "was", "be", "to", "of", "in", "on", "for", "and", "or", "it",
-    "my", "i", "me", "do", "did", "does", "what", "why", "how", "when", "can", "this", "that",
-    "your", "you", "with", "from", "at", "by", "as", "if", "now", "happen",
-}
+# Kept as a module attribute so existing callers and tests can reach the tokenizer.
+_tokens = tokens
 
 
-def _tokens(text: str) -> list[str]:
-    """Lowercase word tokens with a light suffix strip, so "missed"/"miss" and "fails"/"fail" match."""
-    out = []
-    for w in re.findall(r"[a-z0-9]+", text.lower()):
-        if w in _STOP:
-            continue
-        for suf in _SUFFIXES:
-            if len(w) > len(suf) + 2 and w.endswith(suf):
-                w = w[: -len(suf)]
-                break
-        if w not in _STOP:
-            out.append(w)
-    return out
+def search_faq(query: str, k: int = 2) -> list[dict[str, Any]]:
+    """Retrieve up to k help articles for a question; an empty list means nothing was close enough.
 
-
-@dataclass(frozen=True)
-class _FaqIndex:
-    ids: list[str]
-    titles: list[str]
-    texts: list[str]
-    vectorizer: TfidfVectorizer
-    matrix: Any
-
-
-@lru_cache(maxsize=1)
-def _faq_index() -> _FaqIndex:
-    faq: list[dict[str, str]] = json.loads((DATA_DIR / "faq.json").read_text())
-    docs = [f"{f['title']} {f['text']}" for f in faq]
-    vectorizer = TfidfVectorizer(
-        tokenizer=_tokens, token_pattern=None, lowercase=False, ngram_range=(1, 2), sublinear_tf=True
-    )
-    matrix = vectorizer.fit_transform(docs)
-    return _FaqIndex(
-        ids=[f["id"] for f in faq],
-        titles=[f["title"] for f in faq],
-        texts=[f["text"] for f in faq],
-        vectorizer=vectorizer,
-        matrix=matrix,
-    )
-
-
-def search_faq(query: str, k: int = 2, min_score: float = 0.05) -> list[dict[str, Any]]:
-    """Retrieve the top-k help articles for a question (TF-IDF cosine similarity)."""
+    The retrieval method (keyword, dense or hybrid) comes from MF_AGENT_RETRIEVAL.
+    """
     if not query.strip():
         raise ToolError("query must not be empty")
     if not 1 <= k <= 5:
         raise ToolError("k must be between 1 and 5")
-    idx = _faq_index()
-    scores = cosine_similarity(idx.vectorizer.transform([query]), idx.matrix)[0]
-    ranked = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:k]
-    return [
-        {"id": idx.ids[i], "title": idx.titles[i], "text": idx.texts[i], "score": round(float(scores[i]), 4)}
-        for i in ranked
-        if scores[i] >= min_score
-    ]
+    return get_retriever().search(query, k)
