@@ -179,6 +179,13 @@ def main() -> None:
 
     print(f"dataset={args.dataset} retrieval={retrieval} planner={args.planner}")
     print(json.dumps(summary, indent=2))
+    step_summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if step_summary:
+        failed = [r["id"] for r in rows if r["retrieval_ok"] is False]
+        with open(step_summary, "a") as fh:
+            fh.write(f"### {args.dataset} set, {retrieval} retrieval\n\n| metric | value |\n|---|---|\n")
+            fh.writelines(f"| {k} | {v} |\n" for k, v in summary.items())
+            fh.write(f"\nWrong or missing article: {', '.join(failed) or 'none'}\n\n")
     if args.scores:
         print_scores(rows, cases)
     for r in rows:
