@@ -173,8 +173,10 @@ def configured_mode() -> Mode:
     return mode  # type: ignore[return-value]
 
 
-# Thresholds were chosen on evals/dev.jsonl, never on the golden test set (see README).
-DEFAULTS: dict[str, Any] = {"fusion": "convex", "alpha": 0.7, "keyword_min": 0.05, "dense_min": 0.0}
+# Hybrid settings were chosen by `python -m evals.tune` on evals/dev.jsonl, never on the golden
+# test set. Keyword-only mode keeps its original threshold so it stays a fair baseline.
+DEFAULTS: dict[str, Any] = {"fusion": "convex", "alpha": 0.8, "keyword_min": 0.15, "dense_min": 0.64}
+KEYWORD_ONLY_MIN = 0.05
 
 
 @lru_cache(maxsize=4)
@@ -187,6 +189,8 @@ def get_retriever(mode: Mode | None = None) -> Retriever:
         embedder=embedder,
         fusion=os.environ.get("MF_AGENT_FUSION", DEFAULTS["fusion"]),  # type: ignore[arg-type]
         alpha=float(os.environ.get("MF_AGENT_ALPHA", DEFAULTS["alpha"])),
-        keyword_min=float(os.environ.get("MF_AGENT_KEYWORD_MIN", DEFAULTS["keyword_min"])),
+        keyword_min=float(
+            os.environ.get("MF_AGENT_KEYWORD_MIN", KEYWORD_ONLY_MIN if mode == "keyword" else DEFAULTS["keyword_min"])
+        ),
         dense_min=float(os.environ.get("MF_AGENT_DENSE_MIN", DEFAULTS["dense_min"])),
     )
