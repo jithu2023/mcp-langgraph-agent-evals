@@ -73,6 +73,11 @@ class FastEmbedEmbedder:
         return np.array(next(iter(self._model.embed([QUERY_PREFIX + text]))), dtype=np.float32)
 
 
+def _minmax(v: np.ndarray) -> np.ndarray:
+    lo, hi = float(v.min()), float(v.max())
+    return (v - lo) / (hi - lo) if hi > lo else np.zeros_like(v)
+
+
 def _unit(m: np.ndarray) -> np.ndarray:
     norms = np.linalg.norm(m, axis=-1, keepdims=True)
     return m / np.where(norms == 0, 1, norms)
@@ -85,7 +90,7 @@ class Retriever:
     embedder: Embedder | None = None
     keyword_min: float = 0.05  # TF-IDF cosine below this counts as no keyword match
     dense_min: float = 0.0  # embedding cosine below this counts as no semantic match
-    fusion: Literal["convex", "rrf"] = "convex"
+    fusion: Literal["convex", "convex_mm", "rrf"] = "convex"
     alpha: float = 0.7  # convex fusion: weight on the embedding score, the rest on keywords
     rrf_k: int = 60
     _vectorizer: TfidfVectorizer = field(init=False, repr=False)
@@ -130,11 +135,14 @@ class Retriever:
                     1 / (self.rrf_k + dense_rank[i]) + (1 / (self.rrf_k + kw_rank[i]) if kw_hit[i] else 0.0)
                     for i in range(n)
                 ]
+            elif self.fusion == "convex_mm":
+                # Score fusion with both score lists min-max scaled per query, so each method's
+                # spread of scores (not its raw scale) decides how much it moves the ranking.
+                fused = list(self.alpha * _minmax(dense) + (1 - self.alpha) * _minmax(kw_hit))
             else:
-                # Score fusion: keyword scores are scaled to the best match for this query, so a
-                # confident embedding match is not outvoted by one shared word.
-                kw_norm = kw_hit / kw_hit.max() if kw_hit.max() > 0 else kw_hit
-                fused = list(self.alpha * dense + (1 - self.alpha) * kw_norm)
+                # Score fusion on raw cosines: keyword cosines are small (0.1 to 0.4), so a single
+                # shared word cannot outvote a confident embedding match.
+                fused = list(self.alpha * dense + (1 - self.alpha) * kw_hit)
             order = sorted(range(n), key=lambda i: (-fused[i], -dense[i]))
             # Decline when neither method found a close enough article.
             keep = [i for i in order if dense[i] >= self.dense_min or kw[i] >= self.keyword_min]
@@ -166,13 +174,19 @@ def configured_mode() -> Mode:
 
 
 # Thresholds were chosen on evals/dev.jsonl, never on the golden test set (see README).
-DEFAULTS: dict[str, float] = {"keyword_min": 0.05, "dense_min": 0.0, "alpha": 0.7}
+DEFAULTS: dict[str, Any] = {"fusion": "convex", "alpha": 0.7, "keyword_min": 0.05, "dense_min": 0.0}
 
 
 @lru_cache(maxsize=4)
 def get_retriever(mode: Mode | None = None) -> Retriever:
     mode = mode or configured_mode()
     embedder = None if mode == "keyword" else FastEmbedEmbedder()
-    dense_min = float(os.environ.get("MF_AGENT_DENSE_MIN", DEFAULTS["dense_min"]))
-    alpha = float(os.environ.get("MF_AGENT_ALPHA", DEFAULTS["alpha"]))
-    return Retriever(load_articles(), mode=mode, embedder=embedder, dense_min=dense_min, alpha=alpha)
+    return Retriever(
+        load_articles(),
+        mode=mode,
+        embedder=embedder,
+        fusion=os.environ.get("MF_AGENT_FUSION", DEFAULTS["fusion"]),  # type: ignore[arg-type]
+        alpha=float(os.environ.get("MF_AGENT_ALPHA", DEFAULTS["alpha"])),
+        keyword_min=float(os.environ.get("MF_AGENT_KEYWORD_MIN", DEFAULTS["keyword_min"])),
+        dense_min=float(os.environ.get("MF_AGENT_DENSE_MIN", DEFAULTS["dense_min"])),
+    )
