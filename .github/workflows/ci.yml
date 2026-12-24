@@ -8,6 +8,8 @@ on:
 jobs:
   test-and-eval:
     runs-on: ubuntu-latest
+    env:
+      FASTEMBED_CACHE_PATH: ~/.cache/fastembed
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -15,16 +17,25 @@ jobs:
           python-version: "3.12"
           cache: pip
       - name: Install
-        run: pip install -e ".[dev]"
+        run: pip install -e ".[dev,dense]"
+      - name: Cache embedding model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/fastembed
+          key: fastembed-bge-small-en-v1.5
       - name: Lint
         run: ruff check .
       - name: Unit and integration tests
         run: pytest -q
-      - name: Golden-dataset eval gate
-        run: python -m evals.run_evals
-      - name: Upload eval report
+      - name: Tune retrieval on the dev set (report only)
+        run: python -m evals.tune
+      - name: Keyword-only baseline on the golden set (report only)
+        run: python -m evals.run_evals --retrieval keyword --no-gate
+      - name: Golden-dataset eval gate (hybrid retrieval)
+        run: python -m evals.run_evals --retrieval hybrid --scores
+      - name: Upload eval reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: eval-report
-          path: evals/report.json
+          name: eval-reports
+          path: evals/report-*.json
