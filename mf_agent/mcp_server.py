@@ -36,7 +36,7 @@ def get_kyc_status(investor_id: str) -> dict[str, Any]:
 
 @mcp.tool()
 def search_faq(query: str, k: int = 2) -> list[dict[str, Any]]:
-    """Search the help-centre articles and return the k most relevant, with ids for citation."""
+    """Search the help-centre articles; returns up to k matches with ids for citation, or [] if none fit."""
     return tools.search_faq(query, k)
 
 
