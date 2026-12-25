@@ -41,7 +41,7 @@ On the original 25 cases, keyword retrieval alone still scores hit@1 0.947, whic
 |---|---|
 | `mf_agent/tools.py` | Typed tool functions: portfolio, SIP status, KYC status, FAQ search. No framework code, so they are unit-tested directly. |
 | `mf_agent/retrieval.py` | Keyword (TF-IDF), dense (bge-small via fastembed) and hybrid retrieval, with thresholds for declining. |
-| `mf_agent/mcp_server.py` | MCP server (FastMCP) exposing the tools with JSON schemas. Runs over stdio for any MCP client. |
+| `mf_agent/mcp_server.py` | MCP server (`MCPServer`, MCP Python SDK v2) exposing the tools with JSON schemas. Runs over stdio for any MCP client. Bad input comes back as a `ToolError` the model can read and correct. |
 | `mf_agent/agent.py` | LangGraph `StateGraph`: `plan → act → respond`, rule-based and LLM planners, plan validation, answer composition. |
 | `mf_agent/cli.py` | Ask a question from the terminal; launches the MCP server as a subprocess. |
 | `evals/golden.jsonl` | 51 labelled test cases: expected tools, expected help article (or "should decline"), facts the answer must contain, tags. |
@@ -97,6 +97,10 @@ python -m evals.run_evals --planner llm
 ## Data
 
 The investor records (`data/investors.json`) and help articles (`data/faq.json`) are synthetic and written for this project; they are illustrative, not financial or tax guidance. Swapping in a real store means re-implementing the four functions in `tools.py`; the server, agent and evals stay the same.
+
+## Changelog
+
+- **0.3.0** Moved to MCP Python SDK v2: `FastMCP` → `MCPServer`, tests and evals use `mcp.client.Client` instead of the removed in-memory session helper, and result fields are snake_case (`is_error`, `structured_content`). v2 hides the text of unexpected tool exceptions, so the server now re-raises bad input as MCP's `ToolError`; otherwise the agent would only see "Error executing tool" and couldn't explain what went wrong. Keyword-retrieval eval scores are identical before and after the upgrade.
 
 ## Next steps
 
