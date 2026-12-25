@@ -1,7 +1,7 @@
 from typing import Any
 
 import pytest
-from mcp.shared.memory import create_connected_server_and_client_session
+from mcp.client import Client
 
 from mf_agent.agent import RuleBasedPlanner, ask, compose_answer, retrieval_hints, validate_plan
 from mf_agent.mcp_server import mcp
@@ -66,7 +66,7 @@ def test_compose_answer_cites_faq_and_reports_errors() -> None:
 
 @pytest.mark.anyio
 async def test_end_to_end_over_mcp() -> None:
-    async with create_connected_server_and_client_session(mcp._mcp_server) as session:
+    async with Client(mcp) as session:
         state = await ask(session, "Is my KYC ok?", "INV1003")
     # planner chose only the KYC tool; the agent added the help article because KYC is on hold
     assert state["plan"] == [{"name": "get_kyc_status", "args": {"investor_id": "INV1003"}}]
