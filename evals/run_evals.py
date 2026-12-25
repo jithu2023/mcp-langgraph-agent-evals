@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from mcp.shared.memory import create_connected_server_and_client_session
+from mcp.client import Client
 
 from mf_agent.agent import LLMPlanner, Planner, RuleBasedPlanner, ask
 from mf_agent.mcp_server import mcp
@@ -126,7 +126,7 @@ async def run(
     planner: Planner, cases: list[dict[str, Any]] | None = None
 ) -> tuple[dict[str, float], list[dict[str, Any]]]:
     rows = []
-    async with create_connected_server_and_client_session(mcp._mcp_server) as session:
+    async with Client(mcp) as session:
         for case in cases if cases is not None else load_cases():
             state = await ask(session, case["question"], case["investor_id"], planner)
             row = score_case(case, dict(state))
