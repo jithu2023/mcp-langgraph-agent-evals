@@ -6,8 +6,8 @@ Graph:  plan -> act -> respond
   ``RuleBasedPlanner`` (deterministic, used in tests and CI) and ``LLMPlanner`` (any
   OpenAI-compatible chat API). The LLM planner's output is validated and falls back to the
   rule-based plan if it is malformed or names an unknown tool.
-* ``act`` executes the plan through an MCP ``ClientSession``, so the agent only ever sees
-  the tools the server advertises.
+* ``act`` executes the plan through an MCP client (``mcp.client.Client`` or a ``ClientSession``),
+  so the agent only ever sees the tools the server advertises.
 * ``respond`` writes a grounded answer from tool results only and cites help articles as
   ``[faq:<id>]``.
 """
@@ -22,7 +22,6 @@ from typing import Any, Protocol, TypedDict
 import httpx
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
-from mcp import ClientSession
 
 TOOL_NAMES = {"get_portfolio", "get_sip_status", "get_kyc_status", "search_faq"}
 PERSONAL_TOOLS = {"get_portfolio", "get_sip_status", "get_kyc_status"}
@@ -43,6 +42,12 @@ class AgentState(TypedDict, total=False):
     trace: list[dict[str, Any]]
     answer: str
     citations: list[str]
+
+
+class ToolCaller(Protocol):
+    """Anything that can call an MCP tool: ``mcp.client.Client`` or a ``ClientSession``."""
+
+    async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any: ...
 
 
 class Planner(Protocol):
@@ -213,13 +218,13 @@ def compose_answer(results: dict[str, Any], errors: list[str]) -> tuple[str, lis
 
 def _collect(name: str, res: Any, results: dict[str, Any], errors: list[str]) -> None:
     text = "".join(getattr(c, "text", "") for c in res.content)
-    if res.isError:
+    if res.is_error:
         errors.append(f"{name}: {text}")
         return
-    structured = res.structuredContent
+    structured = res.structured_content
     if structured is None:
         results[name] = json.loads(text)
-    elif set(structured) == {"result"}:  # FastMCP wraps non-object return values
+    elif set(structured) == {"result"}:  # MCPServer wraps non-object return values
         results[name] = structured["result"]
     else:
         results[name] = structured
@@ -232,7 +237,7 @@ def build_graph(planner: Planner | None = None) -> Any:
         return {"plan": planner.plan(state["question"], state.get("investor_id"))}
 
     async def act_node(state: AgentState, config: RunnableConfig) -> AgentState:
-        session: ClientSession = config["configurable"]["session"]
+        session: ToolCaller = config["configurable"]["session"]
         results: dict[str, Any] = {}
         errors: list[str] = []
         # Account tools run first so their findings can sharpen the help-article search.
@@ -246,7 +251,7 @@ def build_graph(planner: Planner | None = None) -> Any:
             executed.append(call["name"])
             _collect(call["name"], res, results, errors)
             found = findings(call["name"], results[call["name"]]) if call["name"] in results else []
-            trace.append({"tool": call["name"], "args": call["args"], "ok": not res.isError, "findings": found})
+            trace.append({"tool": call["name"], "args": call["args"], "ok": not res.is_error, "findings": found})
         # If the account data shows a problem (failed debit, KYC on hold), fetch the help article
         # that explains it even when the planner did not ask for one.
         if not searches and retrieval_hints(results):
@@ -258,7 +263,7 @@ def build_graph(planner: Planner | None = None) -> Any:
             res = await session.call_tool(call["name"], args)
             executed.append(call["name"])
             _collect(call["name"], res, results, errors)
-            trace.append({"tool": call["name"], "args": args, "ok": not res.isError, "findings": []})
+            trace.append({"tool": call["name"], "args": args, "ok": not res.is_error, "findings": []})
         return {"results": results, "errors": errors, "executed": executed, "trace": trace}
 
     def respond_node(state: AgentState) -> AgentState:
@@ -276,7 +281,7 @@ def build_graph(planner: Planner | None = None) -> Any:
     return g.compile()
 
 
-async def ask(session: ClientSession, question: str, investor_id: str | None = None,
+async def ask(session: ToolCaller, question: str, investor_id: str | None = None,
               planner: Planner | None = None) -> AgentState:
     graph = build_graph(planner)
     result: AgentState = await graph.ainvoke(
