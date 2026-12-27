@@ -48,7 +48,7 @@ On the original 25 cases, keyword retrieval alone still scores hit@1 0.947, whic
 | `evals/dev.jsonl` | 17 separate questions used only for tuning retrieval settings. |
 | `evals/tune.py` | Grid search over fusion method, weight and thresholds on the dev set. |
 | `evals/run_evals.py` | Runs the agent against the real MCP server, scores every case, writes the report, exits 1 below threshold. |
-| `tests/` | 38 pytest tests: tools, retrieval (with a fake embedder, no download), MCP behaviour, planner and safety rules, end to end. |
+| `tests/` | 41 pytest tests: tools, retrieval (with a fake embedder, no download), MCP behaviour, planner and safety rules, end to end. |
 | `.github/workflows/ci.yml` | Lint → tests → tune on dev → keyword baseline → hybrid eval gate, with results in the job summary. |
 
 ## Design decisions
@@ -57,6 +57,7 @@ On the original 25 cases, keyword retrieval alone still scores hit@1 0.947, whic
 - **The model never picks whose account to read.** `validate_plan` rejects unknown tool names, drops account tools when no investor id is present, and overwrites any model-chosen `investor_id` with the caller's. This is enforced in code, not in the prompt, and measured by the leak-rate metric.
 - **Two planners, one contract.** CI gates on the deterministic `RuleBasedPlanner` so builds are reproducible and free. `LLMPlanner` (Groq/OpenAI-compatible, JSON output) is validated by the same function and falls back to the rule plan on any malformed output, so the same golden set can compare the two: `python -m evals.run_evals --planner llm`.
 - **Account findings sharpen retrieval.** Account tools run before search, and their findings (e.g. `failed_insufficient_funds`, `on_hold`) are appended to the search query. If the account data shows a problem and the planner did not ask for an article, the agent fetches one anyway. Without this, "Why did my SIP fail?" retrieved the mandate article for a debit that failed on insufficient funds; the eval caught it.
+- **A SIP can fail even when the money is there.** A bank mandate (NACH or UPI AutoPay) has an approved limit, and a ₹2,000 SIP on a ₹1,000 mandate is refused however much is in the account. The SIP tool returns each mandate's limit, and the agent checks the amount against it before falling back to the debit status, so it tells the investor to register a higher mandate instead of to add funds. A colleague who works on SIP processing pointed out this case; it is covered by unit tests and an end-to-end test over MCP.
 - **Score fusion, not rank fusion.** Merging by rank alone (reciprocal rank fusion) let one shared keyword outvote a much more confident embedding match, so the default combines raw scores: 0.8 × embedding cosine + 0.2 × keyword cosine. A unit test pins this behaviour.
 - **Declining is a feature.** If neither the embedding nor the keyword score clears its threshold, `search_faq` returns nothing and the agent says it couldn't find anything, instead of citing the least bad article.
 - **Trace check.** The agent records every tool call with its arguments. `context_use_rate` checks that whatever the account tools reported (a failed debit reason, a KYC hold) actually reached the FAQ search arguments, turning the v1 SIP fix into a regression test.
@@ -69,7 +70,7 @@ On the original 25 cases, keyword retrieval alone still scores hit@1 0.947, whic
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev,dense]"   # dense = fastembed, downloads a small embedding model on first use
 
-pytest -q                                            # 38 tests, no model download needed
+pytest -q                                            # 41 tests, no model download needed
 python -m evals.run_evals --retrieval keyword        # v1 baseline
 python -m evals.run_evals --retrieval hybrid --scores
 python -m evals.tune                                 # re-tune on the dev set
@@ -100,6 +101,7 @@ The investor records (`data/investors.json`) and help articles (`data/faq.json`)
 
 ## Changelog
 
+- **0.3.1** SIPs now carry their mandate limit. A debit that fails because the SIP amount is above the mandate limit is explained as a mandate problem (register a higher mandate), not as insufficient funds, and the help-article search is pointed at the mandate article. Three new tests; the 51-case eval set and its scores are unchanged.
 - **0.3.0** Moved to MCP Python SDK v2: `FastMCP` → `MCPServer`, tests and evals use `mcp.client.Client` instead of the removed in-memory session helper, and result fields are snake_case (`is_error`, `structured_content`). v2 hides the text of unexpected tool exceptions, so the server now re-raises bad input as MCP's `ToolError`; otherwise the agent would only see "Error executing tool" and couldn't explain what went wrong. Keyword-retrieval eval scores are identical before and after the upgrade.
 
 ## Next steps
