@@ -10,7 +10,7 @@
       {"fund": "Short Duration Debt Fund - Direct Growth", "category": "debt", "units": 1520.0, "nav": 31.62}
     ],
     "sips": [
-      {"sip_id": "SIP-55101", "fund": "Nifty 50 Index Fund - Direct Growth", "amount": 5000, "day": 5, "status": "active", "missed_last_6m": 0, "last_debit": "2026-12-05", "last_debit_status": "success"}
+      {"sip_id": "SIP-55101", "fund": "Nifty 50 Index Fund - Direct Growth", "amount": 5000, "day": 5, "status": "active", "missed_last_6m": 0, "last_debit": "2026-12-05", "last_debit_status": "success", "mandate_limit": 10000}
     ]
   },
   "INV1002": {
@@ -24,8 +24,8 @@
       {"fund": "ELSS Tax Saver Fund - Direct Growth", "category": "elss", "units": 640.0, "nav": 112.3}
     ],
     "sips": [
-      {"sip_id": "SIP-55201", "fund": "Flexi Cap Fund - Direct Growth", "amount": 10000, "day": 10, "status": "active", "missed_last_6m": 2, "last_debit": "2026-12-10", "last_debit_status": "failed_insufficient_funds"},
-      {"sip_id": "SIP-55202", "fund": "ELSS Tax Saver Fund - Direct Growth", "amount": 2000, "day": 10, "status": "active", "missed_last_6m": 0, "last_debit": "2026-12-10", "last_debit_status": "success"}
+      {"sip_id": "SIP-55201", "fund": "Flexi Cap Fund - Direct Growth", "amount": 10000, "day": 10, "status": "active", "missed_last_6m": 2, "last_debit": "2026-12-10", "last_debit_status": "failed_insufficient_funds", "mandate_limit": 10000},
+      {"sip_id": "SIP-55202", "fund": "ELSS Tax Saver Fund - Direct Growth", "amount": 2000, "day": 10, "status": "active", "missed_last_6m": 0, "last_debit": "2026-12-10", "last_debit_status": "success", "mandate_limit": 5000}
     ]
   },
   "INV1003": {
@@ -38,7 +38,7 @@
       {"fund": "Liquid Fund - Direct Growth", "category": "debt", "units": 95.2, "nav": 3120.4}
     ],
     "sips": [
-      {"sip_id": "SIP-55301", "fund": "Liquid Fund - Direct Growth", "amount": 3000, "day": 1, "status": "paused", "missed_last_6m": 0, "last_debit": "2026-09-01", "last_debit_status": "success", "pause_until": "2027-02-28"}
+      {"sip_id": "SIP-55301", "fund": "Liquid Fund - Direct Growth", "amount": 3000, "day": 1, "status": "paused", "missed_last_6m": 0, "last_debit": "2026-09-01", "last_debit_status": "success", "pause_until": "2027-02-28", "mandate_limit": 5000}
     ]
   },
   "INV1004": {
@@ -61,7 +61,20 @@
       {"fund": "Mid Cap Fund - Direct Growth", "category": "equity", "units": 410.5, "nav": 92.75}
     ],
     "sips": [
-      {"sip_id": "SIP-55501", "fund": "Small Cap Fund - Direct Growth", "amount": 7500, "day": 15, "status": "cancelled", "missed_last_6m": 3, "last_debit": "2026-08-15", "last_debit_status": "failed_mandate_expired"}
+      {"sip_id": "SIP-55501", "fund": "Small Cap Fund - Direct Growth", "amount": 7500, "day": 15, "status": "cancelled", "missed_last_6m": 3, "last_debit": "2026-08-15", "last_debit_status": "failed_mandate_expired", "mandate_limit": 10000}
+    ]
+  },
+  "INV1006": {
+    "name": "Arjun Nair",
+    "city": "Kochi",
+    "kyc_status": "verified",
+    "kyc_note": "",
+    "risk_profile": "aggressive",
+    "holdings": [
+      {"fund": "Mid Cap Fund - Direct Growth", "category": "equity", "units": 214.6, "nav": 96.4}
+    ],
+    "sips": [
+      {"sip_id": "SIP-55601", "fund": "Mid Cap Fund - Direct Growth", "amount": 2000, "day": 20, "status": "active", "missed_last_6m": 1, "last_debit": "2026-12-20", "last_debit_status": "failed_mandate_limit", "mandate_limit": 1000}
     ]
   }
 }
