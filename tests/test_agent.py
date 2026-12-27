@@ -54,6 +54,29 @@ def test_retrieval_hints_from_account_findings() -> None:
     assert retrieval_hints(results) == "insufficient funds on hold"
 
 
+def test_sip_above_mandate_limit_is_not_reported_as_low_balance() -> None:
+    # A Rs 2,000 SIP on a Rs 1,000 mandate fails at the bank whatever the balance is.
+    sip = {
+        "fund": "Mid Cap Fund", "amount": 2000, "status": "active", "missed_last_6m": 1,
+        "last_debit": "2026-12-20", "last_debit_status": "failed_mandate_limit", "mandate_limit": 1000,
+    }
+    results = {"get_sip_status": {"sips": [sip]}}
+    assert retrieval_hints(results) == "mandate limit lower than SIP amount"
+    answer, _ = compose_answer(results, [])
+    assert "higher than your mandate limit (₹1,000)" in answer
+    assert "at least ₹2,000" in answer
+    assert "insufficient" not in answer
+
+
+def test_mandate_limit_is_checked_from_the_amounts_too() -> None:
+    # Even if the debit status only says it failed, an amount above the limit points at the mandate.
+    sip = {
+        "fund": "Mid Cap Fund", "amount": 2000, "status": "active", "missed_last_6m": 1,
+        "last_debit": "2026-12-20", "last_debit_status": "failed_other", "mandate_limit": 1000,
+    }
+    assert retrieval_hints({"get_sip_status": {"sips": [sip]}}) == "mandate limit lower than SIP amount"
+
+
 def test_compose_answer_cites_faq_and_reports_errors() -> None:
     answer, cites = compose_answer(
         {"search_faq": [{"id": "exit-load", "title": "t", "text": "An exit load is a fee.", "score": 0.4}]},
@@ -72,6 +95,16 @@ async def test_end_to_end_over_mcp() -> None:
     assert state["plan"] == [{"name": "get_kyc_status", "args": {"investor_id": "INV1003"}}]
     assert state["executed"] == ["get_kyc_status", "search_faq"]
     assert state["citations"] == ["kyc-on-hold"]
+
+
+@pytest.mark.anyio
+async def test_sip_failed_on_mandate_limit_end_to_end() -> None:
+    async with Client(mcp) as session:
+        state = await ask(session, "Why did my SIP fail?", "INV1006")
+    assert state["executed"] == ["get_sip_status", "search_faq"]
+    assert state["citations"][:1] == ["mandate"]
+    assert "higher than your mandate limit (₹1,000)" in state["answer"]
+    assert "insufficient funds" not in state["answer"]
 
 
 @pytest.fixture
