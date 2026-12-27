@@ -146,12 +146,24 @@ def validate_plan(raw: list[Any], investor_id: str | None) -> list[ToolCall]:
 
 # ---------------------------------------------------------------- answer composition
 
+def over_mandate_limit(s: dict[str, Any]) -> bool:
+    """True when the SIP amount is above the mandate's approved limit, so the bank refuses the debit.
+
+    This is checked from the amounts, not only from the debit status, because the debit fails for
+    this reason however much money is in the account.
+    """
+    limit = s.get("mandate_limit")
+    return s["last_debit_status"] == "failed_mandate_limit" or (limit is not None and s["amount"] > limit)
+
+
 def findings(tool: str, result: Any) -> list[str]:
     """Problems one account tool reported, as search terms (a failed debit reason, a KYC status)."""
     out: list[str] = []
     if tool == "get_sip_status":
         for s in result.get("sips", []):
-            if s["last_debit_status"] != "success":
+            if over_mandate_limit(s):
+                out.append("mandate limit lower than SIP amount")
+            elif s["last_debit_status"] != "success":
                 out.append(s["last_debit_status"].removeprefix("failed_").replace("_", " "))
             if s["status"] != "active":
                 out.append(s["status"])
@@ -178,6 +190,15 @@ def _describe_sip(s: dict[str, Any]) -> str:
         return f"{line} is paused until {s.get('pause_until', 'the end of the pause period')}."
     if status == "cancelled":
         return f"{line} is cancelled (last debit: {s['last_debit_status'].replace('_', ' ')})."
+    if status == "active" and over_mandate_limit(s):
+        limit = s.get("mandate_limit")
+        cap = f" ({_rupees(limit)})" if limit is not None else ""
+        return (
+            f"{line}: the last debit on {s['last_debit']} failed because the SIP amount is higher than "
+            f"your mandate limit{cap}, not because of your bank balance; "
+            f"{s['missed_last_6m']} missed in the last 6 months. Register a new mandate with a limit of "
+            f"at least {_rupees(s['amount'])} so future instalments go through. The SIP is still active."
+        )
     if s["last_debit_status"] != "success":
         reason = s["last_debit_status"].removeprefix("failed_").replace("_", " ")
         return (

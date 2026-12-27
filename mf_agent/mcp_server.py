@@ -41,7 +41,7 @@ def get_portfolio(investor_id: str) -> dict[str, Any]:
 
 @mcp.tool()
 def get_sip_status(investor_id: str) -> dict[str, Any]:
-    """Return every SIP with its status, last debit result and missed instalments (last 6 months)."""
+    """Return every SIP with its status, mandate limit, last debit result and missed instalments (last 6 months)."""
     return _run(tools.get_sip_status, investor_id)
 
 

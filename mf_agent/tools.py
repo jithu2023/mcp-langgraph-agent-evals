@@ -48,7 +48,7 @@ def get_portfolio(investor_id: str) -> dict[str, Any]:
 
 
 def get_sip_status(investor_id: str) -> dict[str, Any]:
-    """All SIPs with status, last debit result and missed instalments in the last 6 months."""
+    """All SIPs with status, mandate limit, last debit result and missed instalments in the last 6 months."""
     inv = _get_investor(investor_id)
     return {"investor_id": investor_id.upper(), "sips": inv["sips"]}
 
